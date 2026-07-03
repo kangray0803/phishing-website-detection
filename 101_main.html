@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>Document</title>
+    <style>
+    .warn 
+        {
+            /* display:none; */
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>釣魚網站偵測</h1>
+    <p>這是一個測試</p>
+
+    <form onsubmit="goLoading(event)">
+        <input type="text" placeholder="輸入網址" name="url" id="url">
+        <input type="submit" value="檢查">
+    </form>
+    <p class="warn" id="warn">請輸入網址！</p>
+    <script>
+        function goLoading(e) {
+            e.preventDefault();  // 阻止表單直接跳 JSP
+            const url = document.getElementById("url").value.trim();
+            if (!url) {
+                document.getElementById("warn").style.opacity = 1;
+                return;
+            }
+            window.location.href = "loading_v02.html?url=" + encodeURIComponent(url);
+        }
+    </script>
+</body>
+</html>

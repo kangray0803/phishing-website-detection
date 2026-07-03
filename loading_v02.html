@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>掃描中...</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding-top: 80px;
+            background: #f5f5f5;
+        }
+        h2 { margin-bottom: 10px; }
+        .url-text { color: #888; font-size: 13px; margin-bottom: 40px; }
+
+        .bar-row {
+            width: 500px;
+            margin: 0 auto 16px;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .bar-name {
+            width: 200px;
+            font-size: 13px;
+            color: #555;
+            flex-shrink: 0;
+        }
+        .bar-track {
+            flex: 1;
+            height: 12px;
+            background: #ddd;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 6px;
+        }
+        .check {
+            font-size: 16px;
+            width: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            color: #1D9E75;
+        }
+        .status { margin-top: 24px; color: #888; font-size: 13px; }
+
+        /* 動畫跑完後顯示的等待提示 */
+        #waiting {
+            display: none;
+            margin-top: 16px;
+            font-size: 13px;
+            color: #4a90d9;
+        }
+    </style>
+</head>
+<body>
+    <h2>正在掃描...</h2>
+    <p class="url-text" id="urlDisplay"></p>
+    <div id="bars"></div>
+    <p class="status" id="statusText">初始化掃描模組...</p>
+    <p id="waiting">AI 模型分析中，請稍候...</p>
+
+    <script>
+        const checks = [
+            { name: "檢查網域年齡與註冊資訊", color: "#4a90d9", duration: 2000 },
+            { name: "分析 URL 字元與長度異常", color: "#27ae60", duration: 1400 },
+            { name: "比對已知釣魚網站黑名單",  color: "#e74c3c", duration: 1800 },
+            { name: "偵測 SSL 憑證有效性",     color: "#f39c12", duration: 1500 },
+            { name: "掃描頁面重新導向行為",    color: "#9b59b6", duration: 1000 },
+            { name: "分析 IP 位址與地理位置",  color: "#e91e8c", duration: 1700 },
+        ];
+
+        const statusMsgs = [
+            "初始化掃描模組...",
+            "載入黑名單資料庫...",
+            "解析 DNS 記錄...",
+            "執行行為分析...",
+            "彙整偵測結果...",
+        ];
+
+        // 取得網址
+        const params = new URLSearchParams(window.location.search);
+        const url = params.get('url') || '';
+        $('#urlDisplay').text(url);
+
+        // 建立長條
+        checks.forEach((c, i) => {
+            $('#bars').append(`
+                <div class="bar-row">
+                    <span class="bar-name">${c.name}</span>
+                    <div class="bar-track">
+                        <div class="bar-fill" id="fill${i}" style="background:${c.color}"></div>
+                    </div>
+                    <span class="check" id="check${i}">✓</span>
+                </div>
+            `);
+        });
+
+        // 狀態文字輪替
+        let sIdx = 0;
+        setInterval(() => {
+            sIdx = (sIdx + 1) % statusMsgs.length;
+            $('#statusText').text(statusMsgs[sIdx]);
+        }, 3700);
+
+        // jQuery animate 跑長條
+        $(document).ready(function() {
+            checks.forEach((c, i) => {
+                setTimeout(() => {
+                    $('#fill' + i).animate({ width: '100%' }, c.duration, function() {
+                        $('#check' + i).css('opacity', 1);
+                    });
+                }, i * 400);
+            });
+        });
+
+        // 兩邊都完成才跳轉
+        let ajaxResult = null;
+        let animDone = false;
+
+        function tryRedirect() {
+            if (ajaxResult !== null && animDone) {
+                window.location.href = 'result.jsp?result=' + encodeURIComponent(ajaxResult) + '&url=' + encodeURIComponent(url);
+            }
+        }
+
+        setTimeout(() => {
+            animDone = true;
+            $('#statusText').hide();
+            $('#waiting').show();  // 動畫跑完但 Python 還沒好，顯示等待提示
+            tryRedirect();
+        }, 3700);
+
+        // 送給 JSP
+        $.ajax({
+            url: '201_sendURL.jsp',
+            method: 'POST',
+            data: { url: url },
+            success: function(result) {
+                console.log("JSP回傳：" + result);
+                ajaxResult = result.trim();
+                tryRedirect();
+            },
+            error: function(xhr) {
+                console.log("ajax錯誤：" + xhr.status);
+                ajaxResult = 'error';
+                tryRedirect();
+            }
+        });
+    </script>
+</body>
+</html>
